@@ -16,7 +16,7 @@ from typing import Any
 
 from config import get_settings
 from redis.asyncio import Redis
-from redis.exceptions import ResponseError
+from redis.exceptions import ResponseError, TimeoutError as RedisTimeoutError
 
 settings = get_settings()
 STREAM_NAME = settings.agent_task_stream
@@ -62,13 +62,17 @@ async def run() -> None:
     )
 
     while True:
-        messages = await redis.xreadgroup(
-            groupname=GROUP_NAME,
-            consumername=CONSUMER_NAME,
-            streams={STREAM_NAME: ">"},
-            count=5,
-            block=5000,
-        )
+        try:
+            messages = await redis.xreadgroup(
+                groupname=GROUP_NAME,
+                consumername=CONSUMER_NAME,
+                streams={STREAM_NAME: ">"},
+                count=5,
+                block=5000,
+            )
+        except RedisTimeoutError:
+            print(json.dumps({"event": "worker_idle"}, ensure_ascii=False), flush=True)
+            continue
 
         if not messages:
             print(json.dumps({"event": "worker_idle"}, ensure_ascii=False), flush=True)

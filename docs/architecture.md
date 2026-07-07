@@ -17,10 +17,10 @@ Vue3 + TypeScript 前端
   → Java Spring Boot 业务后端
   → Kafka / Redpanda 任务队列
   → Python Agent Worker 集群
-  → LLM / RAG / 数据分析工具 / PostgreSQL / Qdrant
+  → LLM / RAG / 数据分析工具 / PostgreSQL / Milvus
 ```
 
-这套架构的核心分工是：Java 层承接用户请求高并发，Python 层承接受控的 Agent 任务并发，Kafka/Redpanda 负责削峰、解耦和任务缓冲，Qdrant 负责向量检索，PostgreSQL 负责业务数据和任务状态。
+这套架构的核心分工是：Java 层承接用户请求高并发，Python 层承接受控的 Agent 任务并发，Kafka/Redpanda 负责削峰、解耦和任务缓冲，Milvus 负责生产级向量检索，PostgreSQL 负责业务数据和任务状态。
 
 ## 分层架构
 
@@ -54,7 +54,7 @@ Agent 编排层
   Function Calling
   query_duckdb
   run_pandas_analysis
-  search_qdrant
+  search_milvus
   query_postgres
   search_metric_kb
   search_schema_kb
@@ -75,7 +75,7 @@ Agent 编排层
 
 存储层
   PostgreSQL
-  Qdrant
+  Milvus
   Redis
   local files
 
@@ -133,6 +133,29 @@ tradedataagent-agent
 
 这属于异构服务分布式架构，而不是传统 Spring Cloud 微服务架构。后续如果业务复杂度上升，可以再引入 API Gateway、注册发现、配置中心、链路追踪、服务熔断和 K8s 自动扩容。
 
+## 向量检索层
+
+向量检索层采用 Milvus 作为生产级 RAG 基础设施。
+
+```text
+local development   Milvus Standalone
+production          Milvus Distributed / Milvus Operator on Kubernetes
+managed option      Zilliz Cloud
+```
+
+Milvus 存储内容：
+
+```text
+指标口径 embedding
+表结构说明 embedding
+SQL 示例 embedding
+报告模板 embedding
+历史分析报告 embedding
+长期记忆摘要 embedding
+```
+
+PostgreSQL 继续作为业务主库，保存任务状态、结构化结果、Trace、审计日志和 Milvus 向量记录的 metadata 索引。Milvus 不直接承载业务事务数据。
+
 ## Docker 一键部署
 
 MVP 阶段使用 Docker Compose 做一键部署，目标是降低本地开发、集成测试和环境搭建成本：
@@ -148,7 +171,7 @@ web        Vue3 + TypeScript 前端
 backend    Java Spring Boot 业务后端
 agent-worker Python Agent Worker 占位执行层
 postgres   PostgreSQL 业务主库
-qdrant     向量检索库
+milvus     向量检索库
 redpanda   Kafka-compatible 消息队列
 redis      缓存、限流和短期事件缓冲
 api        FastAPI Agent API
@@ -161,7 +184,7 @@ k6         可选压测工具，通过 loadtest profile 启动
 Web console:    http://127.0.0.1:3000
 Backend health: http://127.0.0.1:8080/api/health
 FastAPI health: http://127.0.0.1:8000/health
-Qdrant:        http://127.0.0.1:6333
+Milvus:        127.0.0.1:19531
 Redpanda:      127.0.0.1:9092
 ```
 
@@ -176,7 +199,7 @@ agent-worker        Python Agent Worker
 kafka / redpanda
 redis
 postgres
-qdrant
+milvus
 ```
 
 真正面向千万用户规模时，Docker Compose 只作为开发和演示环境；生产部署应迁移到 K8s 或云原生容器平台，通过 Deployment、HPA、ConfigMap、Secret、Ingress、日志采集和监控告警实现弹性扩容与服务治理。

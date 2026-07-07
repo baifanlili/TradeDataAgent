@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://tradedata:tradedata@localhost:5432/tradedata"
     redis_url: str = "redis://localhost:6379/0"
-    qdrant_url: str = "http://localhost:6333"
+    milvus_uri: str = "http://localhost:19530"
     kafka_bootstrap_servers: str = "localhost:9092"
 
     openai_api_key: str = ""

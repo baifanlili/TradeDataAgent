@@ -23,7 +23,7 @@
 - 分域表结构知识库。
 - 分域 SQL 示例库。
 - BM25 检索。
-- Qdrant 向量检索。
+- Milvus 向量检索。
 - Top-K 上下文拼装。
 - LlamaIndex 可选索引层预留。
 
@@ -62,7 +62,7 @@
 - 异步任务队列。
 - 缓存。
 - Docker Compose 完整部署。
-- 一条命令启动 Vue3 Web、Java Backend、FastAPI Agent、Python Worker、PostgreSQL、Qdrant、Redpanda 和 Redis。
+- 一条命令启动 Vue3 Web、Java Backend、FastAPI Agent、Python Worker、PostgreSQL、Milvus、Redpanda 和 Redis。
 - k6 smoke 压测脚本和 Compose loadtest profile。
 
 验收标准：
@@ -116,7 +116,7 @@ Agent 长耗时任务不阻塞 API 请求，任务可以进入队列、查询状
 ## v0.7 生态扩展
 
 - MCP-style Tool Server。
-- Qdrant 向量库生产化适配。
+- Milvus 向量库生产化适配。
 - Langfuse 可选集成。
 - 插件式工具注册。
 - 更多示例数据集。

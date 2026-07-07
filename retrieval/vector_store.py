@@ -1,2 +1,1 @@
-"""pgvector / Qdrant vector store placeholder."""
-
+"""Milvus vector store placeholder."""

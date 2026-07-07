@@ -45,7 +45,7 @@ OPENAI_API_KEY=your_api_key_here
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string | local PostgreSQL |
 | `REDIS_URL` | Redis connection string | `redis://localhost:6379/0` |
-| `QDRANT_URL` | Qdrant endpoint | `http://localhost:6333` |
+| `MILVUS_URI` | Milvus endpoint | `http://localhost:19531` |
 | `KAFKA_BOOTSTRAP_SERVERS` | Kafka/Redpanda bootstrap servers | `localhost:9092` |
 | `AGENT_TASK_STREAM` | Agent task stream/topic name | `agent:tasks` |
 | `AGENT_RESULT_STREAM` | Agent result stream/topic name | `agent:results` |

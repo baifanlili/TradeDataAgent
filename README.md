@@ -122,7 +122,7 @@ Pydantic
 DuckDB
 pandas
 PostgreSQL
-Qdrant
+Milvus
 matplotlib
 Faker
 Docker Compose
@@ -139,7 +139,7 @@ Redis                     缓存、限流计数、短期状态、流式事件缓
 Python FastAPI / Worker   LLM 编排、RAG、工具调用、数据分析、报告生成
 SSE / WebSocket           Agent 执行过程流式输出
 PostgreSQL                用户、任务、结果、Trace、审计日志等业务主库
-Qdrant                    指标、Schema、SQL 示例、报告模板等向量检索
+Milvus                    指标、Schema、SQL 示例、报告模板等向量检索
 Docker / K8s              多实例部署、水平扩容和资源隔离
 ```
 
@@ -160,7 +160,7 @@ Vue3 + TypeScript
   → Kafka / Redpanda
   → Python Agent Worker 多实例
   → SSE / WebSocket 流式事件
-  → PostgreSQL / Qdrant / LLM
+  → PostgreSQL / Milvus / LLM
 ```
 
 ## 前端与流式输出定位
@@ -243,7 +243,7 @@ docker compose up --build
 - Java Spring Boot Backend
 - Python Agent Worker
 - PostgreSQL
-- Qdrant
+- Milvus
 - Redpanda(Kafka-compatible)
 - FastAPI Agent API
 - Redis
@@ -256,7 +256,7 @@ Java Backend:    http://127.0.0.1:8080/api/health
 FastAPI Agent:   http://127.0.0.1:8000/health
 Postgres:        127.0.0.1:5432
 Redis:           127.0.0.1:6379
-Qdrant:          http://127.0.0.1:6333
+Milvus:          127.0.0.1:19531
 Redpanda:        127.0.0.1:9092
 ```
 
@@ -304,7 +304,7 @@ Python Agent API / Worker
 Kafka / Redpanda
 Redis
 PostgreSQL
-Qdrant
+Milvus
 Nginx / API Gateway
 ```
 
@@ -339,7 +339,7 @@ TradeDataAgent
 - v0.3：Trace、Eval、固定问题集评测。
 - v0.4：多模型配置、报告模板、异步任务。
 - v0.5：Vue3 + TypeScript 前端、Java 业务后端、Python Agent Worker 解耦。
-- v0.6：MCP-style Tool Server、Qdrant、Langfuse 集成。
+- v0.6：MCP-style Tool Server、Milvus、Langfuse 集成。
 - v0.7：多实例部署、Kafka/Redpanda 削峰、Redis 缓存限流、K8s 水平扩容预留。
 
 ## 文档

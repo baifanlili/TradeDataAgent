@@ -149,7 +149,7 @@ ReWOO 用于批量工具调用和并行分析
 |---|---|---|
 | Working Memory | AgentState | 当前任务的检索结果、计划、工具结果、反思记录 |
 | Short-term Memory | Redis | 最近会话、任务进度、流式事件、临时上下文 |
-| Long-term Memory | PostgreSQL + Qdrant | 历史报告、用户偏好、常用指标、业务知识向量 |
+| Long-term Memory | PostgreSQL + Milvus | 历史报告、用户偏好、常用指标、业务知识向量 |
 
 记忆写入原则：
 
@@ -163,11 +163,13 @@ ReWOO 用于批量工具调用和并行分析
 ```text
 user_question
 → embedding
-→ Qdrant recall
+→ Milvus recall
 → metadata filter(domain, user_id, task_type)
 → rerank
 → inject into planning context
 ```
+
+Milvus 只保存向量和检索 metadata，完整任务状态、报告结果和审计数据仍由 PostgreSQL 持久化。
 
 ## Function Calling 与 Tool Use
 
@@ -177,7 +179,7 @@ user_question
 
 | 工具 | 作用 |
 |---|---|
-| search_qdrant | 检索指标口径、表结构、SQL 示例和历史报告 |
+| search_milvus | 检索指标口径、表结构、SQL 示例和历史报告 |
 | query_duckdb | 本地多表分析和离线数据计算 |
 | query_postgres | 查询任务、历史报告和业务主库 |
 | run_pandas_analysis | 复杂统计分析和异常检测 |
@@ -323,7 +325,7 @@ canceled
 第一阶段主线：
 
 ```text
-LangGraph + Pydantic + Qdrant + Tool Registry
+LangGraph + Pydantic + Milvus + Tool Registry
 ```
 
 后续增强：
@@ -361,5 +363,5 @@ task_failed
 ## 能力边界
 
 ```text
-Python AI Agent Runtime 基于 LangGraph 构建任务分解、Plan-and-Execute、ReAct 工具调用、长短期记忆、反思重试和多 Agent 协作流程；通过 Qdrant 实现 RAG 检索，通过 Kafka/Redpanda 和 Python Worker 实现异步任务执行，通过 SSE/WebSocket 向 Vue3 + TypeScript 前端流式输出 Agent 执行事件，并结合 Trace/Eval 保障可观测和可评测。
+Python AI Agent Runtime 基于 LangGraph 构建任务分解、Plan-and-Execute、ReAct 工具调用、长短期记忆、反思重试和多 Agent 协作流程；通过 Milvus 实现 RAG 检索，通过 Kafka/Redpanda 和 Python Worker 实现异步任务执行，通过 SSE/WebSocket 向 Vue3 + TypeScript 前端流式输出 Agent 执行事件，并结合 Trace/Eval 保障可观测和可评测。
 ```

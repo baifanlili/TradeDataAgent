@@ -13,7 +13,7 @@ TradeDataAgent = 通用 Data Agent Core + 可插拔业务 Domain + 指标知识�
 工程化定位：
 
 ```text
-TradeDataAgent = Vue3 + TypeScript 产品前端 + Java 任务后端 + Python Agent Worker + Kafka/Redpanda 异步链路 + Redis 缓存限流 + Qdrant 向量检索 + SSE/WebSocket 流式输出
+TradeDataAgent = Vue3 + TypeScript 产品前端 + Java 任务后端 + Python Agent Worker + Kafka/Redpanda 异步链路 + Redis 缓存限流 + Milvus 向量检索 + SSE/WebSocket 流式输出
 ```
 
 Agent 能力定位：
