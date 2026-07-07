@@ -1,0 +1,21 @@
+[
+  {
+    "domain": "ecommerce",
+    "case_id": "ecommerce_sales_trend",
+    "question": "最近 12 个月 GMV 和净收入趋势如何？",
+    "expected_metrics": ["GMV", "净收入"]
+  },
+  {
+    "domain": "ecommerce",
+    "case_id": "ecommerce_ad_roi",
+    "question": "哪个渠道广告 ROI 最差？",
+    "expected_metrics": ["广告 ROI"]
+  },
+  {
+    "domain": "ecommerce",
+    "case_id": "ecommerce_refund_rate",
+    "question": "哪个品类退款率最高？",
+    "expected_metrics": ["退款率"]
+  }
+]
+

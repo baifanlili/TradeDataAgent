@@ -1,0 +1,2 @@
+"""Result validation node placeholder."""
+

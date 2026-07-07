@@ -1,0 +1,21 @@
+[
+  {
+    "domain": "b2b_trade",
+    "case_id": "b2b_supplier_delivery",
+    "question": "哪个供应商采购金额最高但准时交付率最低？",
+    "expected_metrics": ["采购金额", "供应商准时交付率"]
+  },
+  {
+    "domain": "b2b_trade",
+    "case_id": "b2b_inventory_turnover",
+    "question": "哪些商品库存周转天数过高？",
+    "expected_metrics": ["库存周转天数"]
+  },
+  {
+    "domain": "b2b_trade",
+    "case_id": "b2b_business_report",
+    "question": "生成一份本月 B2B 贸易供应链经营报告。",
+    "expected_metrics": ["工业品毛利率", "采购成本", "库存周转天数", "物流准时率"]
+  }
+]
+

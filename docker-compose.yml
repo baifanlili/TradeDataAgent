@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: tradedata-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tradedata
+      POSTGRES_USER: tradedata
+      POSTGRES_PASSWORD: tradedata
+    ports:
+      - "5432:5432"
+    volumes:
+      - tradedata_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tradedata -d tradedata"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: tradedata-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - tradedata_redis:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: tradedata-api
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://tradedata:tradedata@postgres:5432/tradedata
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  streamlit:
+    build: .
+    container_name: tradedata-streamlit
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      API_BASE_URL: http://api:8000
+      DATABASE_URL: postgresql+psycopg://tradedata:tradedata@postgres:5432/tradedata
+      REDIS_URL: redis://redis:6379/0
+    command:
+      [
+        "streamlit",
+        "run",
+        "app/streamlit_app.py",
+        "--server.address=0.0.0.0",
+        "--server.port=8501",
+      ]
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:0.49.0
+    container_name: tradedata-k6
+    profiles:
+      - loadtest
+    environment:
+      BASE_URL: http://api:8000
+    volumes:
+      - ./loadtest:/scripts:ro
+    command: ["run", "/scripts/k6/smoke.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  tradedata_pg:
+  tradedata_redis:

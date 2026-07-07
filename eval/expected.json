@@ -1,0 +1,10 @@
+{
+  "notes": "MVP expected answers will be generated after synthetic datasets are implemented.",
+  "checks": [
+    "关键数字来自工具结果",
+    "报告引用指标口径",
+    "图表路径存在",
+    "trace 包含检索、计划、分析、报告节点"
+  ]
+}
+

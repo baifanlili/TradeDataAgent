@@ -1,0 +1,2 @@
+"""Chart generation tool placeholder."""
+

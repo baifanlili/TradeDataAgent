@@ -1,0 +1,14 @@
+domains:
+  ecommerce:
+    name: 电商零售
+    knowledge_base: knowledge_base/ecommerce
+    examples: examples/ecommerce
+    eval_cases: eval/ecommerce/cases.json
+    description: 电商订单、商品、客户、退款、广告投放和物流履约分析。
+  b2b_trade:
+    name: B2B 贸易供应链
+    knowledge_base: knowledge_base/b2b_trade
+    examples: examples/b2b_trade
+    eval_cases: eval/b2b_trade/cases.json
+    description: 工业品贸易、采购成本、供应商履约、库存周转和物流履约分析。
+

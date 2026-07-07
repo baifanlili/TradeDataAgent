@@ -1,0 +1,33 @@
+[
+  {
+    "case_id": "sales_trend_12m",
+    "question": "最近 12 个月 GMV 和净收入趋势如何？",
+    "expected_tools": ["search_metric_kb", "query_duckdb", "generate_chart", "generate_report"],
+    "expected_metrics": ["GMV", "净收入"]
+  },
+  {
+    "case_id": "category_margin_rank",
+    "question": "哪个商品品类毛利率最高？",
+    "expected_tools": ["search_metric_kb", "query_duckdb", "generate_chart"],
+    "expected_metrics": ["毛利率"]
+  },
+  {
+    "case_id": "supplier_delivery_risk",
+    "question": "哪个供应商采购金额最高但准时交付率最低？",
+    "expected_tools": ["search_metric_kb", "query_duckdb"],
+    "expected_metrics": ["采购金额", "供应商准时交付率"]
+  },
+  {
+    "case_id": "inventory_turnover_risk",
+    "question": "哪些商品库存周转天数过高？",
+    "expected_tools": ["search_metric_kb", "query_duckdb"],
+    "expected_metrics": ["库存周转天数"]
+  },
+  {
+    "case_id": "monthly_business_report",
+    "question": "生成一份本月经营分析报告。",
+    "expected_tools": ["search_metric_kb", "query_duckdb", "generate_chart", "generate_report"],
+    "expected_metrics": ["GMV", "净收入", "毛利率", "库存周转天数", "物流准时率"]
+  }
+]
+

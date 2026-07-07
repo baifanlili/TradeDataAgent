@@ -1,0 +1,2 @@
+"""DuckDB connection manager placeholder."""
+
