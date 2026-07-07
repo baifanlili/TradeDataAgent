@@ -15,18 +15,17 @@ Core 负责 Data Agent 的通用能力，Domain 负责提供不同业务场景�
 ```text
 Vue3 + TypeScript 前端
   → Java Spring Boot 业务后端
-  → Redis Stream / MQ 任务队列
+  → Kafka / Redpanda 任务队列
   → Python Agent Worker 集群
-  → LLM / RAG / 数据分析工具 / 数据库
+  → LLM / RAG / 数据分析工具 / PostgreSQL / Qdrant
 ```
 
-这套架构的核心分工是：Java 层承接用户请求高并发，Python 层承接受控的 Agent 任务并发，Redis/MQ 负责削峰、解耦和任务缓冲。
+这套架构的核心分工是：Java 层承接用户请求高并发，Python 层承接受控的 Agent 任务并发，Kafka/Redpanda 负责削峰、解耦和任务缓冲，Qdrant 负责向量检索，PostgreSQL 负责业务数据和任务状态。
 
 ## 分层架构
 
 ```text
 展示层
-  Streamlit
   Vue3 + TypeScript
 
 API 层
@@ -36,14 +35,27 @@ API 层
 Agent 编排层
   LangGraph
   AgentState
+  Task Decomposer
   Planner
+  Reasoner
   Executor
+  Reflector
   Validator
   Reporter
+  Multi-Agent Coordinator
+
+记忆层
+  Working Memory
+  Short-term Memory
+  Long-term Memory
 
 工具层
+  Tool Registry
+  Function Calling
   query_duckdb
   run_pandas_analysis
+  search_qdrant
+  query_postgres
   search_metric_kb
   search_schema_kb
   generate_chart
@@ -63,7 +75,8 @@ Agent 编排层
 
 存储层
   PostgreSQL
-  pgvector
+  Qdrant
+  Redis
   local files
 
 业务域层
@@ -75,6 +88,8 @@ Agent 编排层
   Trace
   Eval
 ```
+
+Agent Runtime 的详细设计见 [Agent 框架架构](agent_framework.md)。
 
 ## 生产化分布式分层
 
@@ -98,8 +113,9 @@ tradedataagent-agent
 → Nginx / API Gateway
 → Java Spring Boot 多实例
 → 创建任务并返回 taskId
-→ Redis Stream / RabbitMQ / Kafka
+→ Kafka / Redpanda
 → Python Agent Worker 多实例消费任务
+→ SSE / WebSocket 推送执行事件
 → 写回任务状态和结构化结果
 → Java 查询结果或 WebSocket 推送
 → 前端结构化展示
@@ -111,7 +127,7 @@ tradedataagent-agent
 |---|---|---|
 | 用户请求高并发 | Java Spring Boot | 登录、鉴权、提交任务、查询状态、查询结果等短请求 |
 | Agent 任务并发 | Python Agent Worker | LLM、RAG、工具调用、报告生成等长耗时任务 |
-| 削峰缓冲 | Redis Stream / MQ | 避免瞬时流量打爆 Agent、模型接口和数据库 |
+| 削峰缓冲 | Kafka / Redpanda | 避免瞬时流量打爆 Agent、模型接口和数据库 |
 | 结果展示并发 | Java + Redis 缓存 | 高频状态查询和结果读取优先走缓存 |
 | 静态资源并发 | CDN / Nginx | Vue 构建产物由静态资源层承接 |
 
@@ -119,7 +135,7 @@ tradedataagent-agent
 
 ## Docker 一键部署
 
-MVP 阶段使用 Docker Compose 做一键部署，目标是降低本地演示、面试展示和测试环境搭建成本：
+MVP 阶段使用 Docker Compose 做一键部署，目标是降低本地开发、集成测试和环境搭建成本：
 
 ```text
 docker compose up --build
@@ -128,18 +144,25 @@ docker compose up --build
 当前 Compose 默认启动：
 
 ```text
-postgres   PostgreSQL + pgvector
-redis      任务队列和缓存预留
+web        Vue3 + TypeScript 前端
+backend    Java Spring Boot 业务后端
+agent-worker Python Agent Worker 占位执行层
+postgres   PostgreSQL 业务主库
+qdrant     向量检索库
+redpanda   Kafka-compatible 消息队列
+redis      缓存、限流和短期事件缓冲
 api        FastAPI Agent API
-streamlit  MVP 演示页面
 k6         可选压测工具，通过 loadtest profile 启动
 ```
 
 访问入口：
 
 ```text
+Web console:    http://127.0.0.1:3000
+Backend health: http://127.0.0.1:8080/api/health
 FastAPI health: http://127.0.0.1:8000/health
-Streamlit demo: http://127.0.0.1:8501
+Qdrant:        http://127.0.0.1:6333
+Redpanda:      127.0.0.1:9092
 ```
 
 生产化后 Compose 可以继续扩展为完整本地联调环境：
@@ -150,8 +173,10 @@ web                 Vue3 + TypeScript
 backend             Java Spring Boot
 agent-api           Python FastAPI
 agent-worker        Python Agent Worker
-redis / mq
-postgres / pgvector
+kafka / redpanda
+redis
+postgres
+qdrant
 ```
 
 真正面向千万用户规模时，Docker Compose 只作为开发和演示环境；生产部署应迁移到 K8s 或云原生容器平台，通过 Deployment、HPA、ConfigMap、Secret、Ingress、日志采集和监控告警实现弹性扩容与服务治理。
@@ -179,7 +204,7 @@ docker compose --profile loadtest run --rm k6
 | 压测对象 | 指标 |
 |---|---|
 | Java 入口层 | QPS、P95/P99、错误率、限流命中、CPU、内存 |
-| Redis/MQ | 队列积压、消费延迟、重试次数、丢弃任务数 |
+| Kafka / Redpanda | 队列积压、消费延迟、重试次数、丢弃任务数 |
 | Python Worker | 并发任务数、平均完成时间、失败率、超时率、模型限额 |
 | 数据库/缓存 | DB QPS、慢查询、连接池、缓存命中率 |
 
@@ -214,6 +239,49 @@ trace_id
 ```
 
 前端不直接等待 Agent 运行完成，而是通过 `taskId` 轮询或订阅状态变化。Python Worker 根据模型额度、数据库连接池和计算资源设置并发上限，并支持水平扩容。
+
+## 流式输出协议
+
+长耗时 Agent 任务需要把执行过程实时暴露给前端，而不是让用户只看到等待状态。推荐使用 SSE 或 WebSocket 输出阶段事件：
+
+```text
+task_created
+planning
+retrieving
+tool_calling
+analyzing
+validating
+reporting
+completed
+failed
+```
+
+事件结构建议：
+
+```json
+{
+  "taskId": "task-001",
+  "event": "tool_calling",
+  "stage": "query_duckdb",
+  "message": "正在计算最近 12 个月 GMV 趋势",
+  "payload": {
+    "toolName": "query_duckdb",
+    "progress": 0.55
+  },
+  "createdAt": "2026-07-07T10:00:00Z"
+}
+```
+
+职责划分：
+
+| 模块 | 职责 |
+|---|---|
+| Python Worker | 产生 planning、retrieving、tool_calling、reporting 等 Agent 阶段事件 |
+| Kafka / Redpanda | 缓冲任务事件和结果事件 |
+| Java Backend | 维护任务生命周期，向前端提供 SSE / WebSocket 订阅入口 |
+| Vue3 + TypeScript | 使用类型定义渲染进度、日志、结构化报告、图表和风险提示 |
+
+正式产品化界面和流式交互由 Vue3 + TypeScript 承担，保证 Agent 执行过程可观测、结果可解释、交互可扩展。
 
 ## 结构化输出协议
 

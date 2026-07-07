@@ -117,28 +117,29 @@ B2B 贸易供应链 domain：
 ```text
 Python 3.11+
 FastAPI
-Streamlit
 LangGraph
 Pydantic
 DuckDB
 pandas
 PostgreSQL
-pgvector
+Qdrant
 matplotlib
 Faker
 Docker Compose
 pytest
 ```
 
-面向生产化和面试展示时，推荐演进为异构分布式架构：
+TradeDataAgent 按生产级服务边界设计：
 
 ```text
 Vue3 + TypeScript         前端展示、任务状态、结构化报告和图表
 Java Spring Boot          用户、权限、限流、任务管理、结果查询、审计日志
-Redis Stream / MQ         异步任务队列、削峰、失败重试、服务解耦
+Kafka / Redpanda          Agent 任务队列、削峰、失败重试、服务解耦
+Redis                     缓存、限流计数、短期状态、流式事件缓冲
 Python FastAPI / Worker   LLM 编排、RAG、工具调用、数据分析、报告生成
-PostgreSQL / MySQL        业务数据、任务状态、结构化结果
-pgvector / Vector DB      指标、Schema、报告模板和业务知识检索
+SSE / WebSocket           Agent 执行过程流式输出
+PostgreSQL                用户、任务、结果、Trace、审计日志等业务主库
+Qdrant                    指标、Schema、SQL 示例、报告模板等向量检索
 Docker / K8s              多实例部署、水平扩容和资源隔离
 ```
 
@@ -146,20 +147,72 @@ Docker / K8s              多实例部署、水平扩容和资源隔离
 
 - Java 层承接用户请求高并发，负责短请求、鉴权、限流和任务生命周期。
 - Python 层承接受控的 Agent 任务并发，负责 LLM、RAG、工具调用和长耗时分析。
-- Redis/MQ 作为削峰缓冲，避免瞬时用户请求直接打爆 Agent、模型接口或数据库。
+- Kafka/Redpanda 作为任务主队列，避免瞬时用户请求直接打爆 Agent、模型接口或数据库。
+- Redis 负责缓存、限流计数、短期状态和流式事件缓冲，不承担长期业务数据。
 - Vue3 + TypeScript 负责把 Agent 的结构化输出稳定展示为报告、图表、风险项和建议。
+- SSE / WebSocket 负责把 planning、retrieving、tool_calling、analyzing、reporting 等 Agent 执行阶段实时推送到前端。
 
 推荐生产链路：
 
 ```text
 Vue3 + TypeScript
   → Java Spring Boot 多实例
-  → Redis Stream / RabbitMQ / Kafka
+  → Kafka / Redpanda
   → Python Agent Worker 多实例
-  → DB / Vector DB / LLM
+  → SSE / WebSocket 流式事件
+  → PostgreSQL / Qdrant / LLM
+```
+
+## 前端与流式输出定位
+
+展示层直接采用 Vue3 + TypeScript，作为任务提交、执行进度和结构化报告的唯一前端入口。
+
+Vue3 + TypeScript 的职责：
+
+- 定义 Agent 任务、状态、结构化报告和风险项类型。
+- 展示任务提交、队列状态、执行进度、分析结果和图表。
+- 通过 SSE / WebSocket 实时展示 Agent 执行事件。
+- 对 LLM 输出做前端兜底展示，避免非结构化文本直接进入页面。
+
+流式输出事件建议：
+
+```text
+task_created
+planning
+retrieving
+tool_calling
+analyzing
+validating
+reporting
+completed
+failed
+```
+
+流式输出设计目标：
+
+```text
+将任务规划、RAG 检索、工具调用、分析执行、报告生成等阶段通过 SSE/WebSocket 推送到 Vue3 + TypeScript 前端，提升长耗时 Agent 任务的可观测性和交互体验。
 ```
 
 ## 快速开始
+
+复制环境变量模板：
+
+```bash
+cp .env.example .env
+```
+
+Windows PowerShell：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+如需调用真实模型，在 `.env` 中配置：
+
+```text
+OPENAI_API_KEY=your_api_key_here
+```
 
 ```bash
 cd C:\Users\cheng\IdeaProjects\TradeDataAgent
@@ -176,12 +229,6 @@ uvicorn api.main:app --reload
 http://127.0.0.1:8000/health
 ```
 
-启动 Streamlit 演示页面：
-
-```bash
-streamlit run app/streamlit_app.py
-```
-
 ## Docker Compose
 
 MVP 支持 Docker Compose 一键部署：
@@ -192,18 +239,25 @@ docker compose up --build
 
 默认会启动：
 
-- PostgreSQL + pgvector
-- FastAPI 服务
+- Vue3 + TypeScript Web
+- Java Spring Boot Backend
+- Python Agent Worker
+- PostgreSQL
+- Qdrant
+- Redpanda(Kafka-compatible)
+- FastAPI Agent API
 - Redis
-- Streamlit 演示页面
 
 访问地址：
 
 ```text
-FastAPI:   http://127.0.0.1:8000/health
-Streamlit: http://127.0.0.1:8501
-Postgres:  127.0.0.1:5432
-Redis:     127.0.0.1:6379
+Web:             http://127.0.0.1:3000
+Java Backend:    http://127.0.0.1:8080/api/health
+FastAPI Agent:   http://127.0.0.1:8000/health
+Postgres:        127.0.0.1:5432
+Redis:           127.0.0.1:6379
+Qdrant:          http://127.0.0.1:6333
+Redpanda:        127.0.0.1:9092
 ```
 
 后台启动：
@@ -216,7 +270,9 @@ docker compose up -d --build
 
 ```bash
 docker compose logs -f api
-docker compose logs -f streamlit
+docker compose logs -f backend
+docker compose logs -f agent-worker
+docker compose logs -f web
 ```
 
 运行基础压测：
@@ -245,8 +301,10 @@ docker compose down -v
 Vue3 + TypeScript Web
 Java Spring Boot Backend
 Python Agent API / Worker
-Redis Stream / MQ
-PostgreSQL / pgvector
+Kafka / Redpanda
+Redis
+PostgreSQL
+Qdrant
 Nginx / API Gateway
 ```
 
@@ -254,6 +312,9 @@ Nginx / API Gateway
 
 ```text
 TradeDataAgent
+├── web                 # Vue3 + TypeScript 前端
+├── backend             # Java Spring Boot 业务后端
+├── agent_worker        # Python Agent Worker
 ├── api                 # FastAPI 接口
 ├── agent_runtime       # Agent 状态和 LangGraph 编排
 ├── tools               # Agent 可调用工具
@@ -265,9 +326,6 @@ TradeDataAgent
 ├── data_engine         # 数据加载、DuckDB、pandas 分析
 ├── trace               # 执行链路记录
 ├── eval                # common + domain 评测用例
-├── app                 # Streamlit 演示界面
-├── web                 # Vue3 + TypeScript 前端，生产化演进方向
-├── backend             # Java Spring Boot 业务后端，生产化演进方向
 ├── scripts             # 数据生成、初始化脚本
 ├── examples            # domain 示例数据和报告
 ├── docs                # 项目设计文档
@@ -282,12 +340,14 @@ TradeDataAgent
 - v0.4：多模型配置、报告模板、异步任务。
 - v0.5：Vue3 + TypeScript 前端、Java 业务后端、Python Agent Worker 解耦。
 - v0.6：MCP-style Tool Server、Qdrant、Langfuse 集成。
-- v0.7：多实例部署、Redis/MQ 削峰、任务限流、K8s 水平扩容预留。
+- v0.7：多实例部署、Kafka/Redpanda 削峰、Redis 缓存限流、K8s 水平扩容预留。
 
 ## 文档
 
 - [项目方案](docs/project_plan.md)
 - [系统架构](docs/architecture.md)
+- [Agent 框架架构](docs/agent_framework.md)
+- [配置说明](docs/configuration.md)
 - [压测方案](docs/load_testing.md)
 - [业务插件设计](docs/domain_plugin_design.md)
 - [数据模型](docs/data_model.md)

@@ -4,7 +4,7 @@
 
 TradeDataAgent 采用“通用底层 Core + 可插拔业务层 Domain”的架构。Core 只负责 Data Agent 的通用能力，Domain 负责提供业务语义。
 
-这能避免项目被写死成某一个行业 Demo，同时又比泛泛的 RAG / SQL Agent 更有业务深度。
+这能避免项目被写死成某一个行业场景，同时又比泛泛的 RAG / SQL Agent 更有业务深度。
 
 ## 2. Core 能力
 
@@ -100,4 +100,3 @@ eval/<new_domain>/cases.json
 ```
 
 如果新业务域需要特殊工具，再在 `tools/` 注册工具；否则默认复用 Core 的 DuckDB、pandas、chart、report、trace 和 eval 能力。
-

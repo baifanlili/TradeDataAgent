@@ -32,6 +32,42 @@ services:
       timeout: 5s
       retries: 5
 
+  redpanda:
+    image: redpandadata/redpanda:v24.3.6
+    container_name: tradedata-redpanda
+    restart: unless-stopped
+    command:
+      [
+        "redpanda",
+        "start",
+        "--overprovisioned",
+        "--smp=1",
+        "--memory=512M",
+        "--reserve-memory=0M",
+        "--node-id=0",
+        "--check=false",
+        "--kafka-addr=PLAINTEXT://0.0.0.0:9092",
+        "--advertise-kafka-addr=PLAINTEXT://redpanda:9092",
+      ]
+    ports:
+      - "9092:9092"
+      - "9644:9644"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    container_name: tradedata-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - tradedata_qdrant:/qdrant/storage
+
   api:
     build: .
     container_name: tradedata-api
@@ -41,12 +77,18 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://tradedata:tradedata@postgres:5432/tradedata
       REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     ports:
       - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redpanda:
         condition: service_healthy
     healthcheck:
       test:
@@ -60,28 +102,69 @@ services:
       timeout: 5s
       retries: 5
 
-  streamlit:
+  agent-worker:
     build: .
-    container_name: tradedata-streamlit
+    container_name: tradedata-agent-worker
     restart: unless-stopped
     env_file:
       - .env.example
     environment:
-      API_BASE_URL: http://api:8000
       DATABASE_URL: postgresql+psycopg://tradedata:tradedata@postgres:5432/tradedata
       REDIS_URL: redis://redis:6379/0
-    command:
-      [
-        "streamlit",
-        "run",
-        "app/streamlit_app.py",
-        "--server.address=0.0.0.0",
-        "--server.port=8501",
-      ]
+      QDRANT_URL: http://qdrant:6333
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      AGENT_TASK_STREAM: agent:tasks
+      AGENT_TASK_GROUP: agent-workers
+    command: ["python", "-m", "agent_worker.worker"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redpanda:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+    container_name: tradedata-backend
+    restart: unless-stopped
+    environment:
+      AGENT_API_BASE_URL: http://api:8000
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     ports:
-      - "8501:8501"
+      - "8080:8080"
     depends_on:
       api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "http://127.0.0.1:8080/api/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: ./web
+    container_name: tradedata-web
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
         condition: service_healthy
 
   k6:
@@ -90,14 +173,15 @@ services:
     profiles:
       - loadtest
     environment:
-      BASE_URL: http://api:8000
+      BASE_URL: http://backend:8080/api
     volumes:
       - ./loadtest:/scripts:ro
     command: ["run", "/scripts/k6/smoke.js"]
     depends_on:
-      api:
+      backend:
         condition: service_healthy
 
 volumes:
   tradedata_pg:
   tradedata_redis:
+  tradedata_qdrant:

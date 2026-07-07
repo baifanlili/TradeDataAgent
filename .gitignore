@@ -9,6 +9,9 @@ __pycache__/
 !.env.example
 dist/
 build/
+web/node_modules/
+web/dist/
+backend/target/
 *.egg-info/
 data/
 outputs/
@@ -19,4 +22,3 @@ logs/
 examples/reports/*.png
 examples/reports/*.html
 examples/reports/*.pdf
-

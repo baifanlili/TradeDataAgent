@@ -6,12 +6,12 @@ TradeDataAgent 的压测不是只看单个接口 QPS，而是验证整条 Agent 
 
 ```text
 用户请求高并发 → Java 入口层
-任务削峰缓冲 → Redis Stream / MQ
+任务削峰缓冲 → Kafka / Redpanda
 Agent 任务并发 → Python Worker 集群
 状态和结果查询 → Java + Redis / DB
 ```
 
-当前 MVP 只有 FastAPI 健康检查和 Streamlit 演示页面，因此先提供基础 k6 smoke 压测。后续接入 Java 后端、任务队列和 Python Worker 后，再扩展为完整业务压测。
+当前架构已预留 Vue3 + TypeScript 前端、Java 后端、FastAPI Agent API、Python Worker、Redis 和 PostgreSQL。压测先从基础 k6 smoke test 开始，后续再扩展到任务提交、流式输出、队列积压和 Worker 并发等完整业务压测。
 
 ## 压测分层
 
@@ -98,12 +98,12 @@ Agent Worker 并发任务数
 
 ```text
 Java 层扛入口高并发
-Redis/MQ 层扛削峰和缓冲
+Kafka/Redpanda 层扛削峰和缓冲
 Python Worker 层扛受控任务并发
 缓存和数据库层扛状态与结果查询
 ```
 
-## 面试表达
+## 设计说明
 
 可以这样描述压测设计：
 
