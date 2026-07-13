@@ -27,7 +27,8 @@ Agent Runtime
 ├── Executor                  工具执行与结果聚合
 ├── Reflector                 反思、纠错、重试
 ├── State Machine             状态机与决策引擎
-├── Multi-Agent Coordinator   多 Agent 协作
+├── Main Agent                唯一入口、指挥、拆解、调度和汇总
+├── Data Agent                自然语言问数和统一数据服务
 ├── Reporter                  结构化输出与报告生成
 ├── Trace Recorder            执行链路记录
 └── Eval Runner               固定问题集评测
@@ -246,27 +247,36 @@ fail_task
 
 ## 多 Agent 协作
 
-第一阶段采用 Coordinator + Specialist 的轻量多 Agent 架构，不引入过重的自治智能体网络。
+项目采用 Main Agent + Data Agent + Specialist 的经营多 Agent 架构，不引入无约束自治智能体网络。
 
 ```text
-Coordinator Agent
-├── Metric Agent        指标口径和业务含义
-├── Data Analyst Agent  SQL、DuckDB、pandas 分析
-├── Risk Agent          异常、风险和口径偏差检查
-├── Report Agent        报告结构和表达
-└── Reviewer Agent      校验、反思和质量控制
+Main Agent
+├── Data Agent          自然语言问数、指标、Schema、SQL 和证据数据
+├── Market Agent        市场趋势、客户、渠道、竞争和增长机会
+├── Commercial Agent    商务报价、销售、合同履约和客户经营
+├── Legal Agent         合同条款、合规、争议和法律风险提示
+├── Procurement Agent   采购价格、供应商、库存和交付风险
+├── Finance Agent       收入、成本、毛利、现金流和应收风险
+└── Reviewer Agent      证据、口径、数字一致性和跨角色冲突校验
 ```
 
 协作模式：
 
 ```text
-Coordinator 分配子任务
-Specialist 执行局部任务
-Reviewer 校验关键结果
-Coordinator 汇总最终报告
+Main Agent 分配子任务并管理依赖
+业务 Agent 按需调用 Data Agent 获取统一数据证据
+Specialist 返回结构化 EvidencePackage、Finding、Risk 和 Recommendation
+Reviewer 校验关键结果和跨角色冲突
+Main Agent 汇总最终报告并作为唯一出口响应用户
 ```
 
 不让多个 Agent 直接无约束互聊，避免成本失控和结果不可复盘。
+
+Data Agent 支持两种内部调用来源：Main Agent 路由的用户问数任务，以及专业 Agent 委托的数据子任务。它不直接接收外部请求。无论来源如何，都返回统一的指标口径、查询计划、结果和证据引用，并写入 Main Agent 所属任务的共享状态与 Trace。
+
+Main Agent 负责控制而不是承担所有数据传输。专业 Agent 可以通过 Runtime 直接执行已授权的 Data Agent 子任务，避免主 Agent 成为串行性能瓶颈；Runtime 同时负责调用深度、次数、超时、Token、权限和循环检测。
+
+法务 Agent 只提供风险识别和条款辅助，不替代正式法律意见。财务和经营结论中的关键数字必须来自 Data Agent 调用的数据工具。
 
 ## 状态机与 AgentState
 
@@ -338,7 +348,7 @@ AutoGen 风格 reviewer / coder / executor 实验
 
 ## 流式事件
 
-Agent 每个关键阶段都需要发出事件，供 Java Backend 转发给 Vue3 前端。
+Agent 每个关键阶段都需要发出事件，由 FastAPI 通过 SSE 推送给 Vue3 前端。
 
 ```text
 task_created
@@ -358,10 +368,10 @@ task_completed
 task_failed
 ```
 
-事件进入 Kafka/Redpanda 或 Redis 短期缓冲，Java Backend 通过 SSE / WebSocket 推送给前端。
+事件进入 Redis 短期缓冲，FastAPI 通过 SSE 推送给前端。
 
 ## 能力边界
 
 ```text
-Python AI Agent Runtime 基于 LangGraph 构建任务分解、Plan-and-Execute、ReAct 工具调用、长短期记忆、反思重试和多 Agent 协作流程；通过 Milvus 实现 RAG 检索，通过 Kafka/Redpanda 和 Python Worker 实现异步任务执行，通过 SSE/WebSocket 向 Vue3 + TypeScript 前端流式输出 Agent 执行事件，并结合 Trace/Eval 保障可观测和可评测。
+Python Agent Runtime 基于 LangGraph 构建任务分解、Plan-and-Execute、工具调用、长短期记忆、反思重试和经营多 Agent 协作流程；通过 Milvus 实现 RAG 检索，通过 Redis Streams 和 Python Worker 实现异步任务执行，通过 FastAPI SSE 向 Vue3 + TypeScript 前端输出阶段事件，并结合 Trace/Eval 保障可观测和可评测。
 ```

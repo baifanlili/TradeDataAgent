@@ -1,118 +1,302 @@
 # TradeDataAgent
 
-TradeDataAgent 是一个面向经营数据分析场景的开源 Data Agent 项目。它采用“通用底层 Core + 可插拔业务层 Domain”的架构：底层负责 Agent 编排、指标语义、表结构检索、多表分析、图表报告、Trace 和 Eval；业务层通过不同的指标知识库、表结构说明、SQL 示例、报告模板和示例数据，适配电商零售、B2B 贸易、供应链履约等不同场景。
+TradeDataAgent 是一个以 **Python、LangGraph 和 Vue3** 为核心的可评测经营数据分析 Agent。项目通过“通用 Core + 可插拔 Domain”适配不同业务场景，重点解决指标口径、多表分析、结果校验、证据追溯和效果评测问题。
 
-本项目不是通用 RAG 问答，也不是简单 SQL Agent。TradeDataAgent 的重点是把指标口径、表结构、多表分析工具、图表生成、报告输出、Trace 和 Eval 组合成一个可验证、可扩展的数据分析 Agent 工程底座。
-
-## 核心特性
-
-- 通用 Core：自然语言理解、指标检索、表结构检索、分析计划、工具调用、图表、报告、Trace 和 Eval。
-- 业务 Domain：通过 domain 配置加载不同业务的指标、表结构、SQL 示例、报告模板和示例数据。
-- 自然语言问数：围绕订单、商品、供应商、采购、库存、物流和广告投放数据提问。
-- 指标知识库：按业务域维护 GMV、净收入、毛利率、采购成本、库存周转、物流准时率等口径。
-- 多表分析：通过 DuckDB 和 pandas 对多表业务数据进行真实计算。
-- Agent 编排：规划 `Retrieve -> Plan -> Analyze -> Validate -> Report` 执行链路。
-- 图表与报告：生成趋势图、排行图、异常分析和 Markdown 经营报告。
-- Trace：记录检索、计划、SQL、工具调用、图表、报告和异常信息。
-- Eval：使用固定问题集评测任务完成率、工具调用成功率和结论准确性。
-
-## 架构定位
+本项目不是通用 RAG 问答，也不是“用户提问 → LLM 生成 SQL → 执行并返回结果”的简单 SQL Agent。目标执行链路是：
 
 ```text
-TradeDataAgent
-├── Core：通用 Data Agent 底座
-│   ├── 自然语言理解
-│   ├── 指标口径检索
-│   ├── 表结构检索
-│   ├── 分析计划生成
-│   ├── DuckDB / pandas 多表分析
-│   ├── 图表生成
-│   ├── Markdown 报告生成
-│   ├── Trace
-│   └── Eval
-│
-├── Domain A：ecommerce 电商零售
-│   ├── GMV
-│   ├── 净收入
-│   ├── 退款率
-│   ├── 广告 ROI
-│   ├── 转化率
-│   ├── 复购率
-│   ├── 客单价
-│   └── 物流履约
-│
-└── Domain B：b2b_trade B2B 贸易供应链
-    ├── 采购成本
-    ├── 供应商履约
-    ├── 库存周转
-    ├── 物流准时率
-    ├── 工业品毛利
-    └── 供应链经营报告
+业务问题理解
+→ 指标口径与 Schema 检索
+→ 分析计划与 Join Path 选择
+→ DuckDB / pandas 多表计算
+→ 结果验证与失败重试
+→ 图表和结构化报告
+→ Trace
+→ Eval
 ```
 
-用户提问时可以指定业务域：
+## 当前状态
+
+项目仍处于早期开发阶段。README 中的目标能力不等于已经完成的功能。
+
+### 已完成
+
+- ✅ 项目目录和 Python 包骨架
+- ✅ `common`、`b2b_trade`、`ecommerce` Domain 知识库目录
+- ✅ 指标、Schema、SQL 示例和报告模板文档骨架
+- ✅ FastAPI 健康检查接口
+- ✅ Vue3 + TypeScript 工作台原型
+- ✅ 基础配置、Docker 和测试骨架
+
+### 开发中
+
+- 🚧 B2B 贸易供应链合成数据与固定分析问题
+- 🚧 DuckDB / pandas 数据工具
+- 🚧 LangGraph 状态图和条件分支
+- 🚧 指标与 Schema 检索
+- 🚧 结果验证、Trace 和 Eval
+- 🚧 图表和结构化报告
+
+### 规划中
+
+- 📋 FastAPI 任务服务和 SSE 流式事件
+- 📋 Redis 异步队列与 Python Agent Worker
+- 📋 PostgreSQL 持久化与 Milvus 向量检索
+- 📋 登录、RBAC、审计和任务恢复
+- 📋 MCP Tool Server、Langfuse 和多模型评测
+
+> 仓库中的 `backend/` 模块和 Redpanda 配置来自早期架构实验，当前代码暂未清理，但它们已经不属于默认技术主线。Milvus 保留为正式向量检索组件。
+
+## 核心价值
+
+- **指标语义层**：明确 GMV、净收入、毛利率、准时交付率等指标的业务口径。
+- **Domain 插件机制**：通过配置、知识和模板切换业务域，不修改通用 Core。
+- **多表分析规划**：识别事实表、维度表、关联键、Join Path 和时间范围。
+- **结果验证**：检查重复计数、口径冲突、空数据、异常值和无证据结论。
+- **Trace 与 Eval**：记录执行链路，并用固定评测集比较不同版本。
+- **结构化展示**：Vue 工作台展示任务、阶段事件、证据、图表、风险和报告。
+
+## 目标架构
+
+默认采用 Python-first 架构：
 
 ```text
-domain = ecommerce
-domain = b2b_trade
+Vue3 + TypeScript
+        ↓
+FastAPI API / Task Service / SSE
+        ↓
+LangGraph Main Agent（主 Agent / 指挥 Agent）
+        ↓
+市场 / 商务 / 法务 / 采购 / 财务 Specialist Agents
+        ↓
+Metric Retrieval / Schema Retrieval / Planner
+        ↓
+DuckDB / pandas / Validator / Chart / Reporter
+        ↓
+PostgreSQL / Milvus / Redis / LLM
 ```
 
-Agent 会根据 domain 加载对应的指标口径、表结构说明、SQL 示例和报告模板。
-
-## MVP 业务范围
-
-第一版收窄在 5 类分析：
+需要异步执行时扩展为：
 
 ```text
-订单销售分析
-商品品类分析
-采购成本分析
-库存周转分析
-物流履约分析
+Vue3 + TypeScript
+        ↓
+FastAPI
+        ↓
+Redis Queue / Redis Streams
+        ↓
+Python Agent Worker
+        ↓
+DuckDB / PostgreSQL / Milvus / LLM
+        ↓
+SSE
 ```
 
-B2B 贸易供应链 domain 的商品品类建议使用工业品和通用物资：
+Kafka 和 Kubernetes 不作为 MVP 默认依赖。现有企业系统未来可通过 REST API、Kafka 或 MCP 接入。
+
+## 多 Agent 经营协同
+
+项目以经营任务为中心组织多 Agent，而不是让多个 Agent 无约束互聊。所有外部请求必须先进入 Main Agent，由它判断是问数任务还是跨领域经营分析：
 
 ```text
-建筑材料
-五金工具
-机电设备
-劳保用品
-办公用品
-数码设备
-包装耗材
-备品备件
+用户问数 → Main Agent → Data Agent → Main Agent → 数据答案
+复杂问题 → Main Agent → 多专业 Agent 协同 → Reviewer → Main Agent → 经营报告
 ```
 
-## 示例问题
-
-电商零售 domain：
-
 ```text
-最近 12 个月 GMV 和净收入趋势如何？
-哪个商品品类销售额最高？
-哪个渠道广告 ROI 最差？
-哪个品类退款率最高？
-本月复购率是否下降？
-生成一份本月电商经营分析报告。
+Main Agent                 唯一入口，识别目标、拆解任务、分派角色、管理依赖、汇总结果
+├── Data Agent             自然语言问数、指标与 Schema 检索、SQL 和数据证据
+├── Market Agent           市场趋势、客户、渠道、竞争与增长机会
+├── Commercial Agent       商务报价、销售、合同履约与客户经营
+├── Legal Agent            合同条款、合规、争议与法律风险提示
+├── Procurement Agent      采购价格、供应商、库存与交付风险
+├── Finance Agent          收入、成本、毛利、现金流与应收风险
+└── Reviewer Agent         口径、证据、数字一致性与跨角色冲突校验
 ```
 
-B2B 贸易供应链 domain：
+协作协议使用结构化任务和结果：
 
 ```text
-最近 12 个月 GMV 和净收入趋势如何？
-哪个商品品类毛利率最高？
-哪个供应商采购金额最高但准时交付率最低？
+BusinessQuestion
+→ TaskPlan
+→ AgentAssignment
+→ EvidencePackage
+→ Finding / Risk / Recommendation
+→ CrossAgentReview
+→ ManagementReport
+```
+
+Data Agent 不直接接收外部请求。问数请求由 Main Agent 路由给 Data Agent；其他业务 Agent 也可以在任务执行中调用 Data Agent，获得统一的指标口径、查询结果和证据引用。所有调用都必须写入 Main Agent 管理的共享状态和 Trace，结果返回调用方，最终响应仍由 Main Agent 输出。
+
+Main Agent 是控制平面，不负责逐字复制每个中间结果。LangGraph Runtime 可以执行已经授权的业务 Agent → Data Agent 调用，但必须满足调用关系可见、权限受控、状态可恢复、结果可追溯，且禁止 Agent 之间无限递归调用。
+
+每个专业 Agent 只能基于授权工具和可追溯证据输出结论。法务 Agent 提供风险识别和条款辅助，不替代正式法律意见；财务 Agent 的关键数字必须由 Data Agent 调用数据工具计算。
+
+## Domain 设计
+
+### 主 Domain：`b2b_trade`
+
+第一版优先深入 B2B 贸易供应链：
+
+```text
+销售趋势
+毛利分析
+采购成本
+供应商履约
+库存周转
+物流准时率
+月度经营报告
+```
+
+示例问题：
+
+```text
+最近 12 个月销售额、净收入和毛利率趋势如何？
+哪些供应商采购金额较高，但准时交付率和质量表现较差？
+哪个供应商采购价格上涨幅度最大？
 哪些商品库存周转天数过高？
-本月物流履约时效是否变差？
-哪个品类退款率最高？
-广告 ROI 最差的渠道是什么？
-生成一份本月经营分析报告。
+哪些客户应收账款逾期风险最高？
+哪个区域的订单履约周期最长？
+哪些采购订单存在价格异常？
+生成一份本月 B2B 经营分析报告。
 ```
 
-## 技术栈
+### 示例 Domain：`ecommerce`
 
-当前 MVP 以 Python Agent 底座为主：
+电商 Domain 第一版只保留少量指标，用于证明插件机制有效：
+
+```text
+GMV
+退款率
+客单价
+广告 ROI
+```
+
+目标是证明 Core 不变，仅替换 Domain 配置、指标、Schema、SQL 示例和报告模板即可迁移业务。
+
+## LangGraph 执行图
+
+LangGraph 不只是串行调用几个函数，而是负责保存图状态、条件判断、重试和降级：
+
+```text
+START
+  ↓
+Understand Question
+  ↓
+Retrieve Metric + Schema
+  ↓
+Generate Plan
+  ↓
+Validate Plan
+  ├─ 不通过 → 重新检索
+  └─ 通过
+       ↓
+Execute Analysis
+       ↓
+Validate Result
+       ├─ SQL 失败 → 修正 SQL
+       ├─ 数据为空 → 检查筛选条件
+       ├─ 结果异常 → 重新规划
+       └─ 通过
+            ↓
+Generate Chart
+            ↓
+Generate Report
+            ↓
+END
+```
+
+核心 `AgentState` 计划包含：
+
+```text
+task_id / domain / question
+metric_candidates / schema_candidates
+selected_metrics / selected_tables
+analysis_plan / generated_sql / tool_results
+validation_errors / retry_count
+charts / report / trace_events
+```
+
+超过最大重试次数时，Agent 必须降级输出已验证的信息和明确的失败原因，不能编造结果。
+
+## 端到端分析示例
+
+用户问题：
+
+```text
+哪些供应商采购金额较高，但准时交付率和质量表现较差？
+```
+
+Agent 需要展示完整证据链：
+
+1. 指标口径
+
+   ```text
+   采购金额 = SUM(采购明细.含税金额)
+   准时交付率 = 准时到货订单数 / 已完成订单数
+   质量合格率 = 合格验收批次 / 总验收批次
+   ```
+
+2. 表和关联关系
+
+   ```text
+   supplier
+     → purchase_order
+     → purchase_order_item
+     → goods_receipt
+     → quality_inspection
+   ```
+
+3. 分析计划
+
+   ```text
+   计算供应商采购金额
+   → 计算准时交付率
+   → 计算质量合格率
+   → 按金额和履约风险综合排序
+   ```
+
+4. 结果验证
+
+   ```text
+   检查订单金额是否重复计算
+   检查部分到货是否重复计数
+   排除取消订单
+   确保各指标时间范围一致
+   ```
+
+5. 结构化输出
+
+   ```text
+   供应商风险表格 / 排行图 / 经营结论 / 证据数据 / 改进建议
+   ```
+
+## Eval
+
+固定评测集分为单表问题、多表关联问题、口径歧义或异常数据问题，并保存：
+
+```text
+expected_metrics
+expected_tables
+expected_join_path
+expected_result
+expected_chart_type
+```
+
+| 评测维度 | 指标 |
+|---|---|
+| 指标检索 | Metric Recall@K、口径选择准确率 |
+| Schema 检索 | Table Recall@K、字段召回率 |
+| 分析计划 | 必要步骤覆盖率 |
+| SQL 生成 | 执行成功率、结果一致率 |
+| 多表关联 | Join Path 准确率 |
+| 工具调用 | 工具选择准确率、参数正确率 |
+| 数据结果 | 数值准确率、排序一致率 |
+| 报告 | 结论证据覆盖率、无依据结论比例 |
+| 性能 | P50/P95 延迟、Token 消耗 |
+| 稳定性 | 重试次数、任务失败率 |
+
+## MVP 技术栈
 
 ```text
 Python 3.11+
@@ -123,224 +307,70 @@ DuckDB
 pandas
 PostgreSQL
 Milvus
+Redis
 matplotlib
-Faker
+Vue3 + TypeScript
 Docker Compose
 pytest
 ```
 
-TradeDataAgent 按生产级服务边界设计：
-
-```text
-Vue3 + TypeScript         前端展示、任务状态、结构化报告和图表
-Java Spring Boot          用户、权限、限流、任务管理、结果查询、审计日志
-Kafka / Redpanda          Agent 任务队列、削峰、失败重试、服务解耦
-Redis                     缓存、限流计数、短期状态、流式事件缓冲
-Python FastAPI / Worker   LLM 编排、RAG、工具调用、数据分析、报告生成
-SSE / WebSocket           Agent 执行过程流式输出
-PostgreSQL                用户、任务、结果、Trace、审计日志等业务主库
-Milvus                    指标、Schema、SQL 示例、报告模板等向量检索
-Docker / K8s              多实例部署、水平扩容和资源隔离
-```
-
-核心原则：
-
-- Java 层承接用户请求高并发，负责短请求、鉴权、限流和任务生命周期。
-- Python 层承接受控的 Agent 任务并发，负责 LLM、RAG、工具调用和长耗时分析。
-- Kafka/Redpanda 作为任务主队列，避免瞬时用户请求直接打爆 Agent、模型接口或数据库。
-- Redis 负责缓存、限流计数、短期状态和流式事件缓冲，不承担长期业务数据。
-- Vue3 + TypeScript 负责把 Agent 的结构化输出稳定展示为报告、图表、风险项和建议。
-- SSE / WebSocket 负责把 planning、retrieving、tool_calling、analyzing、reporting 等 Agent 执行阶段实时推送到前端。
-
-推荐生产链路：
-
-```text
-Vue3 + TypeScript
-  → Java Spring Boot 多实例
-  → Kafka / Redpanda
-  → Python Agent Worker 多实例
-  → SSE / WebSocket 流式事件
-  → PostgreSQL / Milvus / LLM
-```
-
-## 前端与流式输出定位
-
-展示层直接采用 Vue3 + TypeScript，作为任务提交、执行进度和结构化报告的唯一前端入口。
-
-Vue3 + TypeScript 的职责：
-
-- 定义 Agent 任务、状态、结构化报告和风险项类型。
-- 展示任务提交、队列状态、执行进度、分析结果和图表。
-- 通过 SSE / WebSocket 实时展示 Agent 执行事件。
-- 对 LLM 输出做前端兜底展示，避免非结构化文本直接进入页面。
-
-流式输出事件建议：
-
-```text
-task_created
-planning
-retrieving
-tool_calling
-analyzing
-validating
-reporting
-completed
-failed
-```
-
-流式输出设计目标：
-
-```text
-将任务规划、RAG 检索、工具调用、分析执行、报告生成等阶段通过 SSE/WebSocket 推送到 Vue3 + TypeScript 前端，提升长耗时 Agent 任务的可观测性和交互体验。
-```
+第一版采用 BM25 + Milvus embedding 混合检索，异步任务优先采用 Redis Streams；先完成真实分析闭环，再考虑引入独立消息队列。
 
 ## 快速开始
 
-复制环境变量模板：
-
-```bash
-cp .env.example .env
-```
-
-Windows PowerShell：
+当前快速开始只用于运行已有 Python API 骨架：
 
 ```powershell
-Copy-Item .env.example .env
-```
-
-如需调用真实模型，在 `.env` 中配置：
-
-```text
-OPENAI_API_KEY=your_api_key_here
-```
-
-```bash
 cd C:\Users\cheng\IdeaProjects\TradeDataAgent
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
-python scripts/generate_fake_data.py
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
 uvicorn api.main:app --reload
 ```
 
-打开 API 健康检查：
+健康检查：
 
 ```text
 http://127.0.0.1:8000/health
 ```
 
-## Docker Compose
+如需调用真实模型，复制 `.env.example` 为 `.env`，并在本地配置模型密钥。不要提交真实密钥。
 
-MVP 支持 Docker Compose 一键部署：
+### 关于当前 Docker Compose
 
-```bash
-docker compose up --build
-```
-
-默认会启动：
-
-- Vue3 + TypeScript Web
-- Java Spring Boot Backend
-- Python Agent Worker
-- PostgreSQL
-- Milvus
-- Redpanda(Kafka-compatible)
-- FastAPI Agent API
-- Redis
-
-访问地址：
-
-```text
-Web:             http://127.0.0.1:3000
-Java Backend:    http://127.0.0.1:8080/api/health
-FastAPI Agent:   http://127.0.0.1:8000/health
-Postgres:        127.0.0.1:5432
-Redis:           127.0.0.1:6379
-Milvus:          127.0.0.1:19531
-Redpanda:        127.0.0.1:9092
-```
-
-后台启动：
-
-```bash
-docker compose up -d --build
-```
-
-查看日志：
-
-```bash
-docker compose logs -f api
-docker compose logs -f backend
-docker compose logs -f agent-worker
-docker compose logs -f web
-```
-
-运行基础压测：
-
-```bash
-docker compose --profile loadtest run --rm k6
-```
-
-当前压测脚本会对 `/health` 做 smoke test。完整压测分层见 [压测方案](docs/load_testing.md)。
-
-停止服务：
-
-```bash
-docker compose down
-```
-
-如果需要清理本地数据库和 Redis 数据卷：
-
-```bash
-docker compose down -v
-```
-
-生产化演进后，一键部署目标是扩展为：
-
-```text
-Vue3 + TypeScript Web
-Java Spring Boot Backend
-Python Agent API / Worker
-Kafka / Redpanda
-Redis
-PostgreSQL
-Milvus
-Nginx / API Gateway
-```
+当前 `docker-compose.yml` 仍包含已经退出主线的后端与 Redpanda 实验服务，代码后续再清理。Milvus 服务继续保留，但 Compose 在精简前不作为当前推荐启动方式。
 
 ## 项目结构
 
 ```text
 TradeDataAgent
-├── web                 # Vue3 + TypeScript 前端
-├── backend             # Java Spring Boot 业务后端
-├── agent_worker        # Python Agent Worker
+├── web                 # Vue3 + TypeScript 工作台
 ├── api                 # FastAPI 接口
-├── agent_runtime       # Agent 状态和 LangGraph 编排
-├── tools               # Agent 可调用工具
-├── knowledge_base      # common + domain 知识库
-│   ├── common
-│   ├── ecommerce
-│   └── b2b_trade
-├── retrieval           # BM25 / embedding / rerank 检索层
-├── data_engine         # 数据加载、DuckDB、pandas 分析
+├── agent_runtime       # AgentState 和 LangGraph 编排
+├── agent_worker        # Python 异步 Worker（开发中）
+├── tools               # Agent 工具
+├── knowledge_base      # common + Domain 知识库
+├── retrieval           # BM25 / embedding / rerank
+├── data_engine         # DuckDB / pandas 数据分析
 ├── trace               # 执行链路记录
-├── eval                # common + domain 评测用例
-├── scripts             # 数据生成、初始化脚本
-├── examples            # domain 示例数据和报告
-├── docs                # 项目设计文档
-└── tests               # 测试
+├── eval                # 固定评测集与评测逻辑
+├── scripts             # 数据生成和初始化脚本
+├── examples            # 示例数据与报告
+├── docs                # 设计文档
+├── tests               # 测试
+└── backend             # 早期实验代码，已退出主线，后续清理
 ```
 
 ## Roadmap
 
-- v0.1：项目骨架、合成数据、DuckDB 工具、基础报告生成。
-- v0.2：指标知识库、表结构知识库、混合检索。
-- v0.3：Trace、Eval、固定问题集评测。
-- v0.4：多模型配置、报告模板、异步任务。
-- v0.5：Vue3 + TypeScript 前端、Java 业务后端、Python Agent Worker 解耦。
-- v0.6：MCP-style Tool Server、Milvus、Langfuse 集成。
-- v0.7：多实例部署、Kafka/Redpanda 削峰、Redis 缓存限流、K8s 水平扩容预留。
+- **v0.1**：B2B 合成数据、DuckDB 工具、固定分析接口、基础报告。
+- **v0.2**：LangGraph 状态图、Milvus 混合检索、计划与结果验证。
+- **v0.3**：Trace、固定评测集、SQL 和结果准确率评测。
+- **v0.4**：Vue3 工作台、SSE 流式事件、图表与结构化报告。
+- **v0.5**：Main Agent、Data Agent、市场、商务、法务、采购、财务多 Agent 协同与跨角色复核。
+- **v0.6**：异步任务、Redis 队列、任务恢复、权限和审计。
+- **v0.7**：Domain 插件系统、简化版 ecommerce、标准 MCP Server、Langfuse 和成本评测。
+- **v1.0**：完整演示数据、精简版 Docker Compose、文档和演示视频。
 
 ## 文档
 

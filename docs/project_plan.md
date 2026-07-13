@@ -2,128 +2,109 @@
 
 ## 1. 项目定位
 
-TradeDataAgent 是一个面向经营数据分析场景的开源 Data Agent 项目。项目不包装成某个公司内部系统，而是使用公开数据集和 Faker 合成数据模拟真实业务场景，重点展示 Data Agent 在经营分析、指标解释、工具调用和报告生成中的工程闭环。
-
-一句话定位：
+TradeDataAgent 是一个以 Python、LangGraph 和 Vue3 为核心的可评测经营数据分析 Agent。项目使用公开数据集和 Faker 合成数据模拟真实业务，重点展示指标语义、多表分析规划、工具调用、结果验证、Trace 和 Eval 的工程闭环。
 
 ```text
-TradeDataAgent = 通用 Data Agent Core + 可插拔业务 Domain + 指标知识库 + 多表分析工具 + Trace + Eval
+TradeDataAgent = 通用 Data Agent Core + 可插拔 Domain + 指标语义层 + 多表分析工具 + Trace + Eval
 ```
-
-工程化定位：
 
 ```text
-TradeDataAgent = Vue3 + TypeScript 产品前端 + Java 任务后端 + Python Agent Worker + Kafka/Redpanda 异步链路 + Redis 缓存限流 + Milvus 向量检索 + SSE/WebSocket 流式输出
+产品链路 = Vue3 + TypeScript → FastAPI → Main Agent → Data Agent / 专业 Agent → Main Agent → 用户
 ```
 
-Agent 能力定位：
+默认主链路全部采用 Python。Milvus 是正式向量检索组件；Kafka 和 Kubernetes 仅作为未来规模化方案的可选项。
 
-```text
-TradeDataAgent Agent Runtime = LangGraph 状态机 + 任务分解 + Plan-and-Execute + ReAct Tool Use + 长短期记忆 + 反思重试 + 多 Agent 协作 + Trace/Eval
-```
+## 2. 核心目标
 
-## 2. 为什么这样做
-
-- 开源项目更可信，不依赖真实公司数据。
-- 电商零售和 B2B 贸易供应链作为内置业务域，足够具体，避免泛泛的 RAG / ChatBI 示例。
-- 多表数据、指标口径、报告生成、Trace 和 Eval 能明显拉开项目深度。
-- 业务范围可以逐步扩展，不需要第一版做成大平台。
+- 关键数字必须来自数据工具计算，而不是模型生成。
+- 指标口径、表结构和 Join Path 可检索、可引用、可追溯。
+- LangGraph 负责条件分支、纠错重试和降级，不只是串行函数调用。
+- 报告结论必须关联证据数据。
+- 使用固定评测集衡量检索、计划、SQL、数据结果、跨 Agent 协作和报告质量。
+- 通过 Domain 插件证明 Core 能迁移到不同业务场景。
 
 ## 3. 架构原则
 
 ```text
-底层通用，业务可插拔。
+Python-first
+底层通用，业务可插拔
+先完成分析闭环，再扩展基础设施
+目标能力与当前实现明确区分
 ```
 
-Core 负责：
+Core 负责问题理解、问数路由、Main Agent 调度、检索、计划、工具执行、验证、图表、报告、Trace 和 Eval。
 
-```text
-自然语言理解
-任务分解
-计划生成
-状态机决策
-工具调用
-反思重试
-长短期记忆
-多 Agent 协作
-指标口径检索
-表结构检索
-DuckDB / pandas 多表分析
-图表生成
-Markdown 报告生成
-Trace
-Eval
-```
+Domain 负责指标定义、Schema、关联关系、SQL 示例、报告模板、示例数据和评测问题。
 
-Domain 负责：
-
-```text
-指标定义
-表结构说明
-SQL 示例
-报告模板
-示例数据
-评测问题
-```
-
-产品化前端负责：
-
-```text
-Vue3 + TypeScript 类型建模
-任务提交和状态展示
-Agent 阶段事件流式展示
-结构化报告和图表展示
-风险项、建议和引用来源展示
-```
-
-正式交互入口直接使用 Vue3 + TypeScript，突出 Agent 工程化产品界面能力。
+Vue3 工作台负责任务提交、阶段事件、证据、图表、风险项和结构化报告展示。
 
 ## 4. 第一版范围
 
-第一版只做 5 类分析：
+主 Domain 为 `b2b_trade`，优先完成：
 
 ```text
-订单销售分析
-商品品类分析
-采购成本分析
-库存周转分析
-物流履约分析
+销售趋势
+毛利分析
+采购成本
+供应商履约
+库存周转
+物流准时率
+月度经营报告
 ```
 
-第一版不做：
+`ecommerce` 只保留 GMV、退款率、客单价、广告 ROI 等少量指标，用来验证插件机制。
+
+第一版不做多租户、复杂后台、企业报表编辑器、Kafka、Kubernetes 和无约束自治 Agent 网络。
+
+## 5. 多 Agent 角色
 
 ```text
-用户权限
-复杂后台管理
-多租户
-企业级报表编辑器
-完整交易系统
-复杂供应链计划系统
+Main Agent            唯一外部入口、任务拆解、角色分派、依赖管理和报告汇总
+Data Agent            受 Main Agent 或业务 Agent 调用，负责问数、指标、Schema、SQL 与证据数据
+Market Agent          市场、渠道、客户和增长机会
+Commercial Agent      商务报价、销售与合同履约
+Legal Agent           合同条款、合规与法律风险提示
+Procurement Agent     采购、供应商、库存与交付风险
+Finance Agent         收入、成本、毛利、现金流与应收风险
+Reviewer Agent        证据、口径和跨角色冲突复核
 ```
 
-## 5. 主流程
+Data Agent 不直接面向用户。所有请求先经过 Main Agent；业务 Agent 可以在已授权的任务图中调用 Data Agent。Agent 之间传递结构化 `TaskPlan`、`EvidencePackage`、`Finding`、`Risk` 和 `Recommendation`，由 Main Agent 管理依赖和最终输出，Reviewer 负责最终复核。
+
+## 6. 主流程
 
 ```text
 用户问题
-→ 检索指标口径和表结构
-→ 生成分析计划
-→ 调用 DuckDB / pandas 工具
-→ 生成图表
-→ 校验结论
-→ 流式输出 Agent 阶段事件
-→ 输出 Markdown 报告
-→ 保存 trace
-→ 进入 eval 统计
+→ 识别直接问数或复杂经营任务
+→ Main Agent 将问数子任务交给 Data Agent
+→ 检索指标口径和 Schema
+→ Main Agent 拆解复杂任务并分派专业 Agent
+→ 业务 Agent 按需调用 Data Agent 获取证据数据
+→ 选择表与 Join Path
+→ 生成并验证分析计划
+→ 调用 DuckDB / pandas
+→ 校验数字、口径和证据
+→ 失败时修正 SQL、扩大检索或重新规划
+→ 生成图表和结构化报告
+→ 保存 Trace
+→ 进入 Eval 统计
+→ Main Agent 输出最终答案或经营报告
 ```
 
-## 6. 项目亮点
+## 7. 分阶段工程化
 
-- 不让模型直接编故事，所有关键数字来自工具计算。
-- 指标口径可检索、可引用、可追溯。
-- Agent 每一步都有 trace。
-- Agent 长耗时任务支持 SSE / WebSocket 流式输出，前端可实时展示 planning、retrieving、tool_calling、analyzing、reporting 等阶段。
-- Agent Runtime 支持任务分解、Plan-and-Execute、ReAct 工具调用、长短期记忆、反思重试和轻量多 Agent 协作。
-- Vue3 + TypeScript 负责结构化结果展示，体现 Agent 工程化落地能力。
-- Eval 用固定问题集验证版本效果。
-- 业务数据模型覆盖订单、商品、供应商、采购、库存、物流和广告。
-- 通过 domain 插件机制适配电商零售和 B2B 贸易供应链场景。
+MVP：
+
+```text
+Vue3 + FastAPI + LangGraph + DuckDB + pandas + PostgreSQL + Milvus
+```
+
+需要异步任务时增加：
+
+```text
+Redis Streams + Python Agent Worker + SSE
+```
+
+企业系统可以通过 REST API、Kafka 或 MCP 作为可选适配层接入。
+
+详细里程碑见 [Roadmap](roadmap.md)。

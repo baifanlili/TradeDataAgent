@@ -1,63 +1,50 @@
 # 系统架构
 
-## 总体架构
+## 架构定位
 
-TradeDataAgent 的核心设计是：
-
-```text
-通用底层 Core + 可插拔业务层 Domain
-```
-
-Core 负责 Data Agent 的通用能力，Domain 负责提供不同业务场景的指标、表结构、SQL 示例、报告模板和示例数据。
-
-面向生产化和高并发场景时，TradeDataAgent 采用异构服务分布式架构演进：
+TradeDataAgent 采用 Python-first 架构：
 
 ```text
-Vue3 + TypeScript 前端
-  → Java Spring Boot 业务后端
-  → Kafka / Redpanda 任务队列
-  → Python Agent Worker 集群
-  → LLM / RAG / 数据分析工具 / PostgreSQL / Milvus
+Vue3 + TypeScript
+        ↓
+FastAPI API / Task Service / SSE
+        ↓
+LangGraph Main Agent（主 Agent / 指挥 Agent）
+        ↓
+市场 / 商务 / 法务 / 采购 / 财务 Specialist Agents
+        ↓
+Metric Retrieval / Schema Retrieval / Planner
+        ↓
+DuckDB / pandas / Validator / Chart / Reporter
+        ↓
+PostgreSQL / Milvus / Redis / LLM
 ```
 
-这套架构的核心分工是：Java 层承接用户请求高并发，Python 层承接受控的 Agent 任务并发，Kafka/Redpanda 负责削峰、解耦和任务缓冲，Milvus 负责生产级向量检索，PostgreSQL 负责业务数据和任务状态。
+Core 提供通用 Agent 能力，Domain 提供业务指标、Schema、关联关系、SQL 示例、报告模板、示例数据和评测集。
 
-## 分层架构
+## 分层设计
 
 ```text
 展示层
   Vue3 + TypeScript
 
-API 层
+API 与任务层
   FastAPI
-  Java Spring Boot
+  Task Service
+  SSE
 
 Agent 编排层
   LangGraph
   AgentState
-  Task Decomposer
-  Planner
-  Reasoner
-  Executor
-  Reflector
-  Validator
-  Reporter
-  Multi-Agent Coordinator
-
-记忆层
-  Working Memory
-  Short-term Memory
-  Long-term Memory
+  Main Agent
+  Data Agent
+  Market / Commercial / Legal / Procurement / Finance Agents
+  Retriever / Planner / Executor / Validator / Reporter
 
 工具层
-  Tool Registry
-  Function Calling
   query_duckdb
   run_pandas_analysis
-  search_milvus
   query_postgres
-  search_metric_kb
-  search_schema_kb
   generate_chart
   generate_report
   validate_result
@@ -67,314 +54,176 @@ Agent 编排层
   Embedding Search
   Rerank
 
-数据分析层
-  DuckDB
-  pandas
-  matplotlib
-  openpyxl
-
 存储层
+  DuckDB / local files
   PostgreSQL
   Milvus
   Redis
-  local files
 
 业务域层
   common
-  ecommerce
   b2b_trade
+  ecommerce
 
 质量与观测层
   Trace
   Eval
 ```
 
-Agent Runtime 的详细设计见 [Agent 框架架构](agent_framework.md)。
+## 同步与异步链路
 
-## 生产化分布式分层
-
-第一阶段不强制拆成 Spring Cloud 全家桶，而是优先拆成两个后端服务：
+MVP 可以同步执行短任务：
 
 ```text
-tradedataagent-backend
-  Java Spring Boot
-  用户、权限、鉴权、限流、任务提交、任务状态、结果查询、审计日志
-
-tradedataagent-agent
-  Python FastAPI / Worker
-  LLM 调用、RAG 检索、工具调用、指标计算、报告生成、结果回写
+Vue → FastAPI → LangGraph → Data Tools → Structured Result
 ```
 
-推荐链路：
+长耗时任务使用 Redis 队列：
 
 ```text
-用户请求
-→ Vue3 + TypeScript 前端
-→ Nginx / API Gateway
-→ Java Spring Boot 多实例
-→ 创建任务并返回 taskId
-→ Kafka / Redpanda
-→ Python Agent Worker 多实例消费任务
-→ SSE / WebSocket 推送执行事件
-→ 写回任务状态和结构化结果
-→ Java 查询结果或 WebSocket 推送
-→ 前端结构化展示
+Vue
+→ FastAPI 创建任务并返回 taskId
+→ Redis Streams
+→ Python Agent Worker
+→ 写回任务状态、Trace 和结果
+→ FastAPI 通过 SSE 推送阶段事件
+→ Vue 结构化展示
 ```
 
-并发职责划分：
+第一版不引入 Kafka/Redpanda。只有在 Redis Streams 的吞吐、可靠性或多消费方能力不足，并且有压测证据时才评估迁移。
 
-| 并发类型 | 承接位置 | 说明 |
-|---|---|---|
-| 用户请求高并发 | Java Spring Boot | 登录、鉴权、提交任务、查询状态、查询结果等短请求 |
-| Agent 任务并发 | Python Agent Worker | LLM、RAG、工具调用、报告生成等长耗时任务 |
-| 削峰缓冲 | Kafka / Redpanda | 避免瞬时流量打爆 Agent、模型接口和数据库 |
-| 结果展示并发 | Java + Redis 缓存 | 高频状态查询和结果读取优先走缓存 |
-| 静态资源并发 | CDN / Nginx | Vue 构建产物由静态资源层承接 |
+## 检索与存储
 
-这属于异构服务分布式架构，而不是传统 Spring Cloud 微服务架构。后续如果业务复杂度上升，可以再引入 API Gateway、注册发现、配置中心、链路追踪、服务熔断和 K8s 自动扩容。
-
-## 向量检索层
-
-向量检索层采用 Milvus 作为生产级 RAG 基础设施。
+第一版使用 BM25 + Milvus embedding 混合检索：
 
 ```text
-local development   Milvus Standalone
-production          Milvus Distributed / Milvus Operator on Kubernetes
-managed option      Zilliz Cloud
+BM25 recall
+Milvus vector recall
+metadata filter
+rerank
 ```
 
-Milvus 存储内容：
+PostgreSQL 保存任务、结构化结果、Trace、Eval 结果和检索 metadata；Milvus 保存指标、Schema、SQL 示例、制度、合同条款和历史报告的向量及引用信息；Redis 保存队列、短期状态和流式事件；DuckDB 负责本地多表分析。
+
+## 多 Agent 协同
 
 ```text
-指标口径 embedding
-表结构说明 embedding
-SQL 示例 embedding
-报告模板 embedding
-历史分析报告 embedding
-长期记忆摘要 embedding
+Main Agent
+├── Data Agent
+├── Market Agent
+├── Commercial Agent
+├── Legal Agent
+├── Procurement Agent
+├── Finance Agent
+└── Reviewer Agent
 ```
 
-PostgreSQL 继续作为业务主库，保存任务状态、结构化结果、Trace、审计日志和 Milvus 向量记录的 metadata 索引。Milvus 不直接承载业务事务数据。
-
-## Docker 一键部署
-
-MVP 阶段使用 Docker Compose 做一键部署，目标是降低本地开发、集成测试和环境搭建成本：
+FastAPI 只把外部请求交给 Main Agent，Main Agent 是唯一入口和最终出口：
 
 ```text
-docker compose up --build
+自然语言问数 → Main Agent → Data Agent → Main Agent → 结构化数据答案
+跨领域经营问题 → Main Agent → 专业 Agent 执行 DAG → Reviewer → Main Agent → 经营报告
 ```
 
-当前 Compose 默认启动：
+Data Agent 负责统一指标语义、Schema、Join Path、SQL、DuckDB/pandas 计算和证据引用。它不直接接收外部请求，由 Main Agent 路由问数任务，也允许业务 Agent 在 Main Agent 授权的任务图中调用。
+
+Main Agent 根据任务依赖构建执行 DAG。业务 Agent 调用 Data Agent 时不要求 Main Agent 同步中转每个数据块，但 LangGraph Runtime 必须把调用、权限、输入、输出和状态变化记录到 Main Agent 所属任务的共享状态与 Trace 中。专业 Agent 不直接共享未验证的自然语言结论，而是交换结构化证据包：
 
 ```text
-web        Vue3 + TypeScript 前端
-backend    Java Spring Boot 业务后端
-agent-worker Python Agent Worker 占位执行层
-postgres   PostgreSQL 业务主库
-milvus     向量检索库
-redpanda   Kafka-compatible 消息队列
-redis      缓存、限流和短期事件缓冲
-api        FastAPI Agent API
-k6         可选压测工具，通过 loadtest profile 启动
+assignment_id / objective / inputs / required_evidence
+metrics / tables / queries / citations
+findings / risks / recommendations / confidence
 ```
 
-访问入口：
+Reviewer 检查指标口径、时间范围、数字一致性、证据覆盖率和跨角色冲突，再由 Main Agent 生成经营报告。
+
+调用约束：
 
 ```text
-Web console:    http://127.0.0.1:3000
-Backend health: http://127.0.0.1:8080/api/health
-FastAPI health: http://127.0.0.1:8000/health
-Milvus:        127.0.0.1:19531
-Redpanda:      127.0.0.1:9092
+外部系统只能调用 Main Agent
+Main Agent 可以调用全部专业 Agent 和 Data Agent
+业务 Agent 可以调用 Data Agent
+Data Agent 只返回数据与证据，不反向调度业务 Agent
+Reviewer 只复核，不创建无限新任务
+所有调用设置深度、次数、超时和 Token 上限
 ```
-
-生产化后 Compose 可以继续扩展为完整本地联调环境：
-
-```text
-nginx
-web                 Vue3 + TypeScript
-backend             Java Spring Boot
-agent-api           Python FastAPI
-agent-worker        Python Agent Worker
-kafka / redpanda
-redis
-postgres
-milvus
-```
-
-真正面向千万用户规模时，Docker Compose 只作为开发和演示环境；生产部署应迁移到 K8s 或云原生容器平台，通过 Deployment、HPA、ConfigMap、Secret、Ingress、日志采集和监控告警实现弹性扩容与服务治理。
-
-## 压测设计
-
-压测按链路拆分，而不是只看单个接口 QPS：
-
-```text
-入口请求压测
-→ 任务提交压测
-→ 队列积压和消费延迟压测
-→ Python Agent Worker 并发压测
-→ 结果查询和缓存命中压测
-```
-
-MVP 阶段通过 k6 做基础 smoke test：
-
-```text
-docker compose --profile loadtest run --rm k6
-```
-
-后续 Java 后端和 Python Worker 拆分后，需要分别压测：
-
-| 压测对象 | 指标 |
-|---|---|
-| Java 入口层 | QPS、P95/P99、错误率、限流命中、CPU、内存 |
-| Kafka / Redpanda | 队列积压、消费延迟、重试次数、丢弃任务数 |
-| Python Worker | 并发任务数、平均完成时间、失败率、超时率、模型限额 |
-| 数据库/缓存 | DB QPS、慢查询、连接池、缓存命中率 |
-
-详细方案见 [压测方案](load_testing.md)。
 
 ## 任务生命周期
-
-Agent 任务需要标准化状态，避免长耗时任务阻塞主请求链路：
 
 ```text
 created → queued → running → success
                          ↘ failed / timeout / canceled
 ```
 
-任务表建议包含：
+任务记录至少包含：
 
 ```text
-task_id
-user_id
-task_type
-domain
-status
-input_params
-result_json
-result_summary
-error_message
-retry_count
-created_at
-started_at
-finished_at
-trace_id
+task_id / domain / task_type / status
+input_params / result_json / error_message
+retry_count / trace_id
+created_at / started_at / finished_at
 ```
 
-前端不直接等待 Agent 运行完成，而是通过 `taskId` 轮询或订阅状态变化。Python Worker 根据模型额度、数据库连接池和计算资源设置并发上限，并支持水平扩容。
-
-## 流式输出协议
-
-长耗时 Agent 任务需要把执行过程实时暴露给前端，而不是让用户只看到等待状态。推荐使用 SSE 或 WebSocket 输出阶段事件：
+## 流式事件
 
 ```text
 task_created
-planning
 retrieving
+planning
 tool_calling
-analyzing
 validating
 reporting
 completed
 failed
 ```
 
-事件结构建议：
+Python Runtime 产生事件，FastAPI 提供 SSE 订阅，Vue 根据 TypeScript 类型渲染进度、证据、图表和风险提示。
+
+事件示例：
 
 ```json
 {
   "taskId": "task-001",
   "event": "tool_calling",
   "stage": "query_duckdb",
-  "message": "正在计算最近 12 个月 GMV 趋势",
-  "payload": {
-    "toolName": "query_duckdb",
-    "progress": 0.55
-  },
+  "message": "正在计算供应商准时交付率",
+  "payload": {"progress": 0.55},
   "createdAt": "2026-07-07T10:00:00Z"
 }
 ```
 
-职责划分：
+## LangGraph 条件分支
 
-| 模块 | 职责 |
-|---|---|
-| Python Worker | 产生 planning、retrieving、tool_calling、reporting 等 Agent 阶段事件 |
-| Kafka / Redpanda | 缓冲任务事件和结果事件 |
-| Java Backend | 维护任务生命周期，向前端提供 SSE / WebSocket 订阅入口 |
-| Vue3 + TypeScript | 使用类型定义渲染进度、日志、结构化报告、图表和风险提示 |
+```text
+检索不足 → 扩大检索
+指标冲突 → 澄清或采用带说明的默认口径
+SQL 失败 → 修正 SQL
+数据为空 → 检查时间范围和筛选条件
+结果异常 → 重新规划
+验证失败 → 补充工具调用
+达到重试上限 → 降级输出并说明原因
+```
 
-正式产品化界面和流式交互由 Vue3 + TypeScript 承担，保证 Agent 执行过程可观测、结果可解释、交互可扩展。
+详细设计见 [Agent 框架架构](agent_framework.md)。
 
-## 结构化输出协议
-
-Agent 输出需要面向前端展示和后端校验保持结构化：
+## 结构化输出
 
 ```text
 summary
+metrics
+tables
+evidence
 signals
 risks
 charts
-citations
 suggestions
 raw_report_markdown
 ```
 
-Python 侧使用 Pydantic / JSON Schema 约束输出，Java 侧使用 DTO 做入库和接口校验，Vue3 + TypeScript 侧使用 interface/type 进行展示建模。这样可以降低 LLM 非结构化输出对产品界面的影响。
+Python 使用 Pydantic / JSON Schema 校验输出，Vue 使用 TypeScript 类型展示，避免未约束的模型文本直接进入产品界面。
 
-## Domain 加载流程
+## Docker 与企业集成
 
-```text
-user question + domain
-→ load common knowledge base
-→ load domain knowledge base
-→ retrieve metric/schema/sql/template context
-→ build analysis plan
-→ call tools
-→ write report with domain template
-```
+目标 MVP 的 Docker Compose 包含 Web、FastAPI、PostgreSQL、Milvus 和 Redis。当前仓库的 Compose 仍有早期全量架构实验服务，代码后续再做精简。
 
-## Agent 节点设计
-
-```text
-retrieve_context
-  检索指标口径、表结构、SQL 示例和报告模板。
-
-plan_analysis
-  输出结构化分析计划，包括需要查询的表、指标、维度、时间范围和工具列表。
-
-run_tools
-  调用 DuckDB、pandas 和图表工具，生成结构化分析结果。
-
-validate_result
-  校验报告结论是否来自工具结果，检查关键数字和指标口径。
-
-write_report
-  生成 Markdown 报告，包含结论、图表、异常分析和口径说明。
-
-save_trace
-  保存节点输入输出、工具调用、耗时、异常和结果路径。
-```
-
-## Agent State
-
-```text
-domain
-user_question
-dataset_id
-retrieved_context
-analysis_plan
-tool_calls
-analysis_result
-chart_paths
-report_markdown
-validation_result
-trace_id
-```
-
-## 工具调用原则
-
-- 工具参数必须结构化。
-- 工具结果必须可序列化。
-- SQL 和 pandas 计算逻辑需要记录到 trace。
-- 报告中的关键数字必须能回溯到工具结果。
+默认主链路全部采用 Python。已有企业系统可以作为外部系统，通过 REST API、Kafka 或 MCP 接入；这属于可选 Enterprise Adapter，不影响 TradeDataAgent 主体。

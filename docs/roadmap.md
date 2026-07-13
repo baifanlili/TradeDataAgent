@@ -1,122 +1,79 @@
 # Roadmap
 
-## v0.1 最小可运行版本
+路线图按“先证明 Agent 分析能力，再增加工程基础设施”的顺序推进。
 
-- 项目骨架。
-- domain 配置。
-- Faker 合成数据。
-- DuckDB 查询工具。
-- pandas 分析工具。
-- matplotlib 图表生成。
-- Markdown 报告模板。
-- Vue3 + TypeScript 产品前端骨架。
+## v0.1 B2B 最小分析闭环
 
-验收标准：
+- B2B 贸易供应链合成数据。
+- 10—20 个固定分析问题。
+- DuckDB / pandas 数据工具。
+- 固定分析接口和基础 Markdown 报告。
 
-```text
-用户可以选择示例数据，输入自然语言问题，得到基础图表和 Markdown 报告。
-```
+验收：固定问题能返回正确数字、证据数据和基础报告。
 
-## v0.2 知识库和检索增强
+## v0.2 LangGraph 与检索验证
 
-- common / ecommerce / b2b_trade 分域指标知识库。
-- 分域表结构知识库。
-- 分域 SQL 示例库。
-- BM25 检索。
-- Milvus 向量检索。
-- Top-K 上下文拼装。
-- LlamaIndex 可选索引层预留。
+- 明确的 `AgentState`。
+- BM25 + Milvus 指标、Schema 和 SQL 示例混合检索。
+- 分析计划、Join Path 和计划验证。
+- SQL 修复、空数据检查、重新检索、重新规划和降级分支。
 
-验收标准：
+验收：执行图包含真实条件边，失败场景可以重试或明确降级。
 
-```text
-报告中能说明使用了哪些指标口径和字段来源。
-```
+## v0.3 Trace 与 Eval
 
-## v0.3 Trace 和 Eval
+- 节点输入输出和工具调用 Trace。
+- 单表、多表和口径歧义三类固定评测集。
+- Metric/Table Recall@K、Join Path、SQL、数值和报告证据评测。
+- P50/P95 延迟、Token 和失败率统计。
 
-- trace 数据结构。
-- 节点输入输出记录。
-- 工具调用记录。
-- 任务分解、计划、工具调用、反思记录入 trace。
-- Eval cases。
-- 批量评测脚本。
-- 评测结果统计。
+验收：可以用固定数据比较版本效果，并复盘每个错误结论的来源。
 
-验收标准：
+## v0.4 Vue 工作台
 
-```text
-开发者可以复盘 Agent 每一步执行，并用固定问题集比较版本效果。
-```
+- Vue3 + TypeScript 任务界面。
+- FastAPI Task Service。
+- SSE 阶段事件。
+- 图表、证据、风险和结构化报告展示。
 
-## v0.4 工程化增强
+验收：用户可以提交问题并观察完整 Agent 执行链路。
 
-- 多模型配置。
-- fallback 机制。
-- 报告模板库。
-- LangGraph 状态机。
-- Plan-and-Execute 主流程。
-- ReAct 工具调用 fallback。
-- Tool Registry 和 Function Calling 协议。
-- Working Memory 和 Short-term Memory。
-- 异步任务队列。
-- 缓存。
-- Docker Compose 完整部署。
-- 一条命令启动 Vue3 Web、Java Backend、FastAPI Agent、Python Worker、PostgreSQL、Milvus、Redpanda 和 Redis。
-- k6 smoke 压测脚本和 Compose loadtest profile。
+## v0.5 多 Agent 经营协同
 
-验收标准：
+- Main Agent 作为唯一入口和出口，负责任务拆解、依赖管理和结果汇总。
+- Data Agent 接收 Main Agent 或业务 Agent 的内部调用，提供统一问数服务。
+- 市场、商务、法务、采购、财务专业 Agent。
+- Data Agent 统一执行指标、Schema、Join Path、SQL 和数据工具。
+- Reviewer 执行证据、口径、数字一致性和跨角色冲突检查。
+- 专业 Agent 使用结构化任务、证据、风险和建议协议。
 
-```text
-Agent 长耗时任务不阻塞 API 请求，任务可以进入队列、查询状态、失败重试并回写结构化结果；本地可以通过 docker compose up --build 一键启动演示环境，并通过 docker compose --profile loadtest run --rm k6 执行基础压测。
-```
+验收：所有用户请求都经过 Main Agent；问数任务由 Main Agent 路由到 Data Agent；跨部门问题由 Main Agent 调度专业 Agent，业务 Agent 可以调用 Data Agent，并最终产出证据可追溯、冲突已复核的统一经营报告。
 
-## v0.5 异构服务拆分
+## v0.6 异步任务与基础产品能力
 
-- Vue3 + TypeScript 前端。
-- Java Spring Boot 业务后端。
-- Python FastAPI / Worker Agent 服务。
-- Java 层负责用户、权限、限流、任务提交、状态查询和审计日志。
-- Python 层负责 LLM 编排、RAG、工具调用、数据分析和报告生成。
-- Kafka / Redpanda 作为任务主队列。
-- Redis 负责缓存、限流计数和短期事件缓冲。
-- 任务状态标准化：created、queued、running、success、failed、timeout、canceled。
-- Agent 输出使用 JSON Schema / Pydantic 约束，前端使用 TypeScript 类型展示。
-- SSE / WebSocket 流式输出 Agent 执行阶段：planning、retrieving、tool_calling、analyzing、validating、reporting。
-- Reflector 反思重试机制。
-- Long-term Memory 写入和检索。
-- Coordinator + Specialist 轻量多 Agent 协作。
+- Redis Streams 和 Python Agent Worker。
+- 任务恢复、幂等、超时、重试和取消。
+- PostgreSQL 持久化。
+- 登录、RBAC、配额和审计。
 
-验收标准：
+验收：长任务不阻塞 API，请求可恢复、可查询、可追踪。
 
-```text
-前端提交分析任务后，Java 后端立即返回 taskId，Python Worker 异步消费任务并写回结果，前端可以通过 SSE/WebSocket 订阅任务进度和 Agent 阶段事件。
-```
+## v0.7 生态与评测增强
 
-## v0.6 高并发与可扩展预留
-
-- Java 后端多实例部署。
-- Python Agent Worker 多实例部署。
-- Kafka / Redpanda 削峰和消费限速。
-- Redis 缓存、限流和短期状态管理。
-- 单用户任务配额和并发限制。
-- 热点结果缓存。
-- 数据库读写分离预留。
-- 统一日志、Trace ID 和基础监控。
-- K8s 水平扩容预留。
-- Docker Compose 作为开发和演示环境，生产部署迁移到 K8s 或云原生容器平台。
-- 完整业务压测脚本：提交任务、查询状态、读取结果、spike test、soak test。
-
-验收标准：
-
-```text
-用户请求高并发由 Java 层承接，Agent 任务并发由 Python Worker 集群受控处理，系统可以通过增加实例提升吞吐。
-```
-
-## v0.7 生态扩展
-
-- MCP-style Tool Server。
-- Milvus 向量库生产化适配。
+- 固化 Domain 配置、知识、数据和评测接口。
+- 增加简化版 `ecommerce` Domain。
+- 标准 MCP Server。
 - Langfuse 可选集成。
+- 模型切换、成本评测和 fallback。
 - 插件式工具注册。
-- 更多示例数据集。
+
+## v1.0 可复现开源版本
+
+- 完整演示数据和端到端案例。
+- 精简版 Docker Compose。
+- 完整文档、自动化测试和演示视频。
+- 可复现 Eval 基线结果。
+
+## 非默认扩展
+
+Kafka 和 Kubernetes 只在真实需求及压测证据出现后作为规模化扩展。Milvus 属于默认检索基础设施。

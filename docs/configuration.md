@@ -46,7 +46,6 @@ OPENAI_API_KEY=your_api_key_here
 | `DATABASE_URL` | PostgreSQL connection string | local PostgreSQL |
 | `REDIS_URL` | Redis connection string | `redis://localhost:6379/0` |
 | `MILVUS_URI` | Milvus endpoint | `http://localhost:19531` |
-| `KAFKA_BOOTSTRAP_SERVERS` | Kafka/Redpanda bootstrap servers | `localhost:9092` |
 | `AGENT_TASK_STREAM` | Agent task stream/topic name | `agent:tasks` |
 | `AGENT_RESULT_STREAM` | Agent result stream/topic name | `agent:results` |
 | `AGENT_EVENT_STREAM` | Agent event stream/topic name | `agent:events` |
@@ -54,6 +53,8 @@ OPENAI_API_KEY=your_api_key_here
 ## Docker Compose
 
 Docker Compose reads `.env.example` by default for local development. For real keys, prefer creating a local `.env` and overriding sensitive values through the shell or deployment secret manager.
+
+目标 MVP 的 Compose 只包含 Web、FastAPI、Python Worker、PostgreSQL、Milvus 和 Redis。当前 Compose 仍有待后续清理的早期实验服务，因此暂不代表最终部署结构。
 
 Example:
 
